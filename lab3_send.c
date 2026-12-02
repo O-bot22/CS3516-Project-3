@@ -13,7 +13,7 @@ int main(void) {
     /* TODO 2: send msg to the next hop. Which address goes here: the overlay address or the
      *         real address of the machine that should receive it? cs3516_send takes the
      *         address as inet_addr("...") (see the comment at the top of the header). */
-    int n = cs3516_send(sock, msg, sizeof msg, "127.0.0.102");
+    int n = cs3516_send(sock, msg, sizeof(msg), "127.0.0.102");
 
     printf("sent %d bytes\n", n);
     return 0;

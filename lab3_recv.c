@@ -3,11 +3,10 @@
 
 int main(void) {
     /* TODO 1: create a socket bound to 127.0.0.102. */
-    int sock = -1;
+    int sock = create_cs3516_socket_on("127.0.0.102");
     char buf[1100];
     /* TODO 2: wait for one packet with cs3516_recv and keep the number of bytes it returns. */
-    int n = -1;
-    (void)sock;
+    int n = cs3516_recv(sock, buf, sizeof buf);
     printf("received %d bytes: %s\n", n, buf);
     return 0;
 }
