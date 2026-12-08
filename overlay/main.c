@@ -14,10 +14,12 @@
 #include <string.h>
 #include <signal.h>
 #include <poll.h>
+#include <time.h>
 #include <unistd.h>
 #include "config.h"
 #include "config.c"
 #include "packet.c"
+#include "log.h"
 #include "cs3516sock_patched.h"
 
 #include <stdint.h>
@@ -106,7 +108,7 @@ static void router_handle_packet(const struct config *cfg, int me, int sock, cha
     }
     printf("checking ttl...\n");
     if(packet.ttl <= 1){
-        printf("Packet ttl expired\n");
+        writeLog(time(NULL),packet.src,packet.dst,packet.ident,"TTL_EXPIRED","0");
         return;
     }
     // create a new packet so that all functions are clean
