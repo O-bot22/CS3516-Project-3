@@ -20,6 +20,7 @@
 #include "config.c"
 #include "packet.c"
 #include "log.h"
+#include "log.c"
 #include "cs3516sock_patched.h"
 
 #include <stdint.h>
@@ -108,7 +109,8 @@ static void router_handle_packet(const struct config *cfg, int me, int sock, cha
     }
     printf("checking ttl...\n");
     if(packet.ttl <= 1){
-        writeLog(time(NULL),packet.src,packet.dst,packet.ident,"TTL_EXPIRED","0");
+        int n = writeLog(time(NULL),packet.src,packet.dst,packet.ident,"TTL_EXPIRED","0");
+        printf("%d\n", n);
         return;
     }
     // create a new packet so that all functions are clean
