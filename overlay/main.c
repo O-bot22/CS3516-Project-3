@@ -44,7 +44,7 @@ static void host_send_file(const struct config *cfg, int me, int sock) {
     // use lab2 to build the header
     unsigned char pkt[1028];
     // use the overlay addressess
-    int len = build_packet(pkt, cfg->hosts[me].overlay_ip, "10.1.0.2", 3, 1, 5000, 6000, "HELLO", 5);
+    int len = build_packet(pkt, cfg->hosts[me].overlay_ip, "10.1.0.2", 3, 2, 5000, 6000, "HELLO", 5);
     for (int i = 0; i < len; i++) {
         if (i % 8 == 0) printf("\n%04x ", i);
         printf(" %02x", (unsigned char)pkt[i]);
