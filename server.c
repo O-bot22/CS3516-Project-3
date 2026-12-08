@@ -9,7 +9,7 @@
 #define BUFFER_SIZE 1024
 
 int main() {
-    int sockfd = create_cs3516_socket("127.0.0.102");
+    int sockfd =  create_cs3516_socket(void);
     char buffer[BUFFER_SIZE];
     struct sockaddr_in server_addr, client_addr;
     socklen_t addr_len = sizeof(client_addr);
@@ -19,13 +19,6 @@ int main() {
     server_addr.sin_family = AF_INET;
     server_addr.sin_addr.s_addr = INADDR_ANY; // Listen on all network interfaces
     server_addr.sin_port = htons(PORT);       // Convert port to network byte order
-
-    // 3. Bind the socket to the port
-    if (bind(sockfd, (const struct sockaddr *)&server_addr, sizeof(server_addr)) < 0) {
-        perror("Bind failed");
-        close(sockfd);
-        exit(EXIT_FAILURE);
-    }
 
     printf("UDP Receiver listening on port %d...\n", PORT);
 
