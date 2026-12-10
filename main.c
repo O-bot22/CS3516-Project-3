@@ -107,7 +107,7 @@ static void host_send_file(const struct config *cfg, int me, int sock) {
         perror("cs3516_send");
         return 1;
     }
-    printf("sent %d bytes\n", n);
+    printf("sent %d bytes\n", n+((packets-1)*1000));
 }
 
 /* ---------- TODO 2 : host receives a packet ----------
