@@ -118,6 +118,9 @@ static void host_handle_packet(const struct config *cfg, int me, char *buf, int 
     (void)me; 
     (void)buf;
     printf("host_handle_packet: TODO (got %d bytes)\n", n);
+    FILE* recv = fopen("recived.txt","ab");
+    fwrite(buf, 1, n, recv);
+    fclose(recv);
 }
 
 /* ---------- TODO 3 : router forwards a packet ----------
