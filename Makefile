@@ -1,14 +1,13 @@
 CC = gcc
 CFLAGS = -Wall -Wextra -g
-LABS = lab1_files lab2_header lab3_send lab3_recv lab4_route main
 
-all: $(LABS)
+all: main
 
-main: main.c host.c config.c config.h cs3516sock_patched.h
+main: main.c config.c config.h cs3516sock_patched.h log.h log.c
 	$(CC) $(CFLAGS) -o $@ main.c
 
 %: %.c cs3516sock_patched.h
 	$(CC) $(CFLAGS) -o $@ $<
 
 clean:
-	rm -f $(LABS) received ROUTER_control.txt
+	rm -f main received ROUTER_control.txt
