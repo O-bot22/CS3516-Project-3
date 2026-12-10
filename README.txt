@@ -1,7 +1,7 @@
 to build: make all, then on four terminals run 
 ./main config.txt 127.0.0.101
 ./main config.txt 127.0.0.102
-./main config.txt 127.0.0.105 
+./main config.txt 127.0.0.105
 cd host1 && ../main ../config.txt 127.0.0.104 (run last)
 
 expected log: out puts the role and then when they send or recive output
