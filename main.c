@@ -35,36 +35,29 @@
 static volatile sig_atomic_t stop = 0;
 static void on_sigint(int s) { (void)s; stop = 1; }
 
-int find_packets(char* file){
-    FILE *in = fopen(file, "rb");
-    if (!in) { perror("send_body"); return 1; }
-
-    /* TODO 1: find the size of the file. Jump to the end with fseek, read the
-     *         position with ftell, then go back to the start with rewind. */
-    long size = 0;
-    fseek(in, 0, SEEK_END); // puts us at the end of the file
-    size = ftell(in); // report how many bytes we moved
-    rewind(in);
-
-    /* TODO 2: open "received" so that bytes are APPENDED and treated as binary.
-     *         Which fopen mode does that? */
-    FILE *out = fopen("received.txt", "ab");
-    if (!out) { perror("received"); return 1; }
-
-    unsigned char buf[MAXPAYLOAD];
-    size_t n;
-    int packets = 0;
-    /* TODO 3: loop: read up to MAXPAYLOAD bytes with fread (what does it return?),
-     *         write exactly the bytes you read to out with fwrite, count the packet.
-     *         Stop when fread returns 0. */
-    (void)buf; (void)n; (void)in;
-    while((n = fread(buf, 1, MAXPAYLOAD, in)) > 0){ 
-        fwrite(buf, 1, n, out);       
-        packets++;
+size_t find_bytes(char* file){
+    FILE *fp = fopen(file, "rb");
+    if (fp == NULL) {
+        perror("Failed to open file");
+        return 1;
     }
-    fclose(in);
-    fclose(out);
-    return packets;
+
+    // 1. Determine the file size
+    fseek(fp, 0, SEEK_END);
+    long file_size = ftell(fp);
+    rewind(fp); // Move file pointer back to the start
+
+    // 2. Allocate memory for the bytes
+    unsigned char *buffer = malloc(file_size);
+    if (buffer == NULL) {
+        perror("Memory allocation failed");
+        fclose(fp);
+        return 1;
+    }
+
+    // 3. Read all bytes into the buffer
+    size_t bytes_read = fread(buffer, 1, file_size, fp);
+    return bytes_read;
 }
 
 
@@ -72,21 +65,29 @@ int find_packets(char* file){
  * Called once, before the loop, on a host that has send_config.txt.
  * Read send_config.txt, send the file size, then the file in 1,000-byte chunks. */
 static void host_send_file(const struct config *cfg, int me, int sock) {
+    FILE* config_file = fopen("send_config.txt","r");
+    char ip[17];
+    fscanf(config_file,"%s",ip);
+    uint16_t sport;
+    fscanf(fp, "%" SCNu16, &sport);
+    uint16_t dport;
+    fscanf(fp, "%" SCNu16, &dport);
     printf("enter file to send\n");
     char file[256];
     char buf[1000];
     scanf("%s",file);
-    int packets = find_packets(file);
+    size_t bytes = find_bytes(file);
+    int packets = (bytes/1000)+1;
     FILE *in = fopen(file, "rb");
     // use lab2 to build the header
     unsigned char pkts[packets][1028];
     // use the overlay addressess
     for (int i = 0; i<packets; i++){
         fread(buf, 1, MAXPAYLOAD, in)
-        int len = build_packet(pkts[i], cfg->hosts[me].overlay_ip, "4.5.6.1", 3, 10, 5000, 6000, buf, 5);
+        int len = build_packet(pkts[i], cfg->hosts[me].overlay_ip, ip, 3, 10, sport, dport, buf, 5);
         for (int i = 0; i < len; i++) {
             if (i % 8 == 0) printf("\n%04x ", i);
-            printf(" %02x", (unsigned char)pkt[i]);
+            printf(" %02x", (unsigned char)pkts[i]);
         }
 
     }
@@ -99,15 +100,17 @@ static void host_send_file(const struct config *cfg, int me, int sock) {
 
     // char msg[] = "HELLO";
     // send message to our router
+    int n = 0;
+    cs3516_send(sock, bytes, len, inet_addr("127.0.0.101"));
     for (int i = 0; i<packets; i++){
-        int n = cs3516_send(sock, pkts[i], len, inet_addr("127.0.0.101")); 
+        n = cs3516_send(sock, pkts[i], len, inet_addr("127.0.0.101")); 
     }
 
     if (n < 0) {
         perror("cs3516_send");
         return 1;
     }
-    printf("sent %d bytes\n", n+((packets-1)*1000));
+    printf("sent %d bytes\n", bytes);
 }
 
 /* ---------- TODO 2 : host receives a packet ----------
