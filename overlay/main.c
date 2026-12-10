@@ -81,7 +81,7 @@ static void host_handle_packet(const struct config *cfg, int me, char *buf, int 
  *   subtract 1 from the TTL; if it is 0, log TTL_EXPIRED and stop;
  *   look up the destination; if there is no match, log NO_ROUTE_TO_HOST and stop;
  *   otherwise log SENT_OKAY with the next hop and send it. */
-static void router_handle_packet(const struct config *cfg, int me, int sock, char *buf, int n) {
+static void router_handle_packet(const struct config *cfg, int me, int sock, char *buf, int n, struct hlink routing_table[256], int n_entries) {
     (void)cfg; 
     (void)me; 
     (void)sock; 
@@ -118,6 +118,24 @@ static void router_handle_packet(const struct config *cfg, int me, int sock, cha
 
     // TODO: look up where to send next based on desination
     const char *next_hop_ip = "127.0.0.105"; // use a second host for now
+    // dest-overlay -> prefix -> router # -> router ip
+    int best_rule = -1;
+    int best_router = -1;
+    for (int i = 0; i < n_entries; i++){
+        // check if prefix matches
+        // (ip & mask) == (prefix & mask)
+        uint32_t mask = routing_table[i].prefix_len == 0 ? 0u : UINT32_MAX << (32 - routing_table[i].prefix_len);
+        if ((ntohl(inet_addr(packet.dst)) & mask) == (routing_table[i].prefix_net & mask)){
+            // check if prefix is better
+            if(routing_table[i].prefix_len > best_rule){
+                // set new best rule, and set new IP
+                best_rule = routing_table[i].prefix_len;
+                best_router = routing_table[i].router_id;
+            }
+        }
+    }
+    // ^ untested
+    // TODO: get ip from router #
 
     // send to next hop
     int bytes_sent = cs3516_send(sock, buf, n, inet_addr(next_hop_ip));
@@ -152,6 +170,59 @@ int main(int argc, char **argv) {
     printf("I am %s %d (%s)\n", is_router ? "router" : "host",
            is_router ? cfg.routers[r].id : cfg.hosts[h].id, argv[2]);
 
+    // fill out the routing table if we are a router
+    // support up to 10 routers
+    int routers[10] = {};
+    int links = 0;
+    struct hlink routing_table[256] = {};
+    int n_entries = 0;
+
+    if(is_router){
+        // print_config(&cfg);
+        // record links we have to other routers
+        for (int i = 0; i < cfg.n_rlinks; i++) {
+            // if we are the first one of the link
+            if(cfg.rlinks[i].r1 == cfg.routers[r].id){
+                // add the router id to the table
+                routers[links] = cfg.rlinks[i].r2;
+                // goes by int of router
+                links++;
+            }else if (cfg.rlinks[i].r2 == cfg.routers[r].id){
+                // add the router id to the table
+                routers[links] = cfg.rlinks[i].r1;
+                links++;
+            }
+        }
+        // if any of the router rules involve the links we just added, add it to the table
+        for (int i=0; i < cfg.n_hlinks; i++){
+            // for every route, add only the ones connected to routers we know
+            // printf("another rule\n");
+            for (int l=0; l < links; l++){
+                // printf("another dolla\n");
+                // add hosts that all the routers we are connected to know, or hosts attached to us
+                if(routers[l] == cfg.hlinks[i].router_id || cfg.routers[r].id == cfg.hlinks[i].router_id){
+                    // printf("hit\n");
+                    // add that rule to that router #
+                    routing_table[n_entries] = cfg.hlinks[i];
+                    n_entries++;
+                    // stop checking other routes since we know we added this rule already
+                    break;
+                }else{
+                    // printf("Router not matched: %d\n", cfg.hlinks[i].router_id);
+                    // printf("me: %d\n", cfg.routers[r].id);
+
+                    // printf("I am %s %d (%s)\n", is_router ? "router" : "host",
+                    //     is_router ? cfg.routers[r].id : cfg.hosts[h].id, argv[2]);
+                }
+            }
+        }
+        // printf("\nparsed rules...\n");
+        // for (int i = 0; i < n_entries; i++) {
+        //     printf("prefix %s via router %d -> host %d\n", routing_table[i].prefix_text, routing_table[i].router_id,
+        //        routing_table[i].host_id);
+        // }
+    }
+
     int sock = create_cs3516_socket_on(argv[2]);
     signal(SIGINT, on_sigint);
 
@@ -165,7 +236,7 @@ int main(int argc, char **argv) {
         if (ready > 0 && (p.revents & POLLIN)) {
             int n = cs3516_recv(sock, buf, sizeof buf);
             if (n < 0) { perror("recv"); continue; }
-            if (is_router) router_handle_packet(&cfg, me, sock, buf, n);
+            if (is_router) router_handle_packet(&cfg, me, sock, buf, n, routing_table);
             else           host_handle_packet(&cfg, me, buf, n);
         }
     }
