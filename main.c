@@ -30,25 +30,67 @@
 
 #define BUF_SIZE 1100          /* the largest overlay packet is 1,028 bytes */
 #define POLL_MS  1000          /* wake up every second so we never block forever */
+#define MAXPAYLOAD 1000        /*only have a payload of up to 1000 bytes*/
 
 static volatile sig_atomic_t stop = 0;
 static void on_sigint(int s) { (void)s; stop = 1; }
+
+int find_packets(char* file){
+    FILE *in = fopen(file, "rb");
+    if (!in) { perror("send_body"); return 1; }
+
+    /* TODO 1: find the size of the file. Jump to the end with fseek, read the
+     *         position with ftell, then go back to the start with rewind. */
+    long size = 0;
+    fseek(in, 0, SEEK_END); // puts us at the end of the file
+    size = ftell(in); // report how many bytes we moved
+    rewind(in);
+
+    /* TODO 2: open "received" so that bytes are APPENDED and treated as binary.
+     *         Which fopen mode does that? */
+    FILE *out = fopen("received.txt", "ab");
+    if (!out) { perror("received"); return 1; }
+
+    unsigned char buf[MAXPAYLOAD];
+    size_t n;
+    int packets = 0;
+    /* TODO 3: loop: read up to MAXPAYLOAD bytes with fread (what does it return?),
+     *         write exactly the bytes you read to out with fwrite, count the packet.
+     *         Stop when fread returns 0. */
+    (void)buf; (void)n; (void)in;
+    while((n = fread(buf, 1, MAXPAYLOAD, in)) > 0){ 
+        fwrite(buf, 1, n, out);       
+        packets++;
+    }
+    fclose(in);
+    fclose(out);
+    return packets;
+}
 
 
 /* ---------- TODO 1 : host sends a file ----------
  * Called once, before the loop, on a host that has send_config.txt.
  * Read send_config.txt, send the file size, then the file in 1,000-byte chunks. */
 static void host_send_file(const struct config *cfg, int me, int sock) {
-    printf("host_send_file: TODO\n");
-
+    printf("enter file to send\n");
+    char file[256];
+    char buf[1000];
+    scanf("%s",file);
+    int packets = find_packets(file);
+    FILE *in = fopen(file, "rb");
     // use lab2 to build the header
-    unsigned char pkt[1028];
+    unsigned char pkts[packets][1028];
     // use the overlay addressess
-    int len = build_packet(pkt, cfg->hosts[me].overlay_ip, "4.5.6.1", 3, 10, 5000, 6000, "HELLO", 5);
-    for (int i = 0; i < len; i++) {
-        if (i % 8 == 0) printf("\n%04x ", i);
-        printf(" %02x", (unsigned char)pkt[i]);
+    for (int i = 0; i<packets; i++){
+        fread(buf, 1, MAXPAYLOAD, in)
+        int len = build_packet(pkts[i], cfg->hosts[me].overlay_ip, "4.5.6.1", 3, 10, 5000, 6000, buf, 5);
+        for (int i = 0; i < len; i++) {
+            if (i % 8 == 0) printf("\n%04x ", i);
+            printf(" %02x", (unsigned char)pkt[i]);
+        }
+
     }
+    fclose(in);
     printf("\n");
     
     // send packets from our address
@@ -57,7 +99,9 @@ static void host_send_file(const struct config *cfg, int me, int sock) {
 
     // char msg[] = "HELLO";
     // send message to our router
-    int n = cs3516_send(sock, pkt, len, inet_addr("127.0.0.101"));
+    for (int i = 0; i<packets; i++){
+        int n = cs3516_send(sock, pkts[i], len, inet_addr("127.0.0.101")); 
+    }
 
     if (n < 0) {
         perror("cs3516_send");
