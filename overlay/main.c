@@ -44,7 +44,7 @@ static void host_send_file(const struct config *cfg, int me, int sock) {
     // use lab2 to build the header
     unsigned char pkt[1028];
     // use the overlay addressess
-    int len = build_packet(pkt, cfg->hosts[me].overlay_ip, "10.1.0.2", 3, 2, 5000, 6000, "HELLO", 5);
+    int len = build_packet(pkt, cfg->hosts[me].overlay_ip, "4.5.6.1", 3, 10, 5000, 6000, "HELLO", 5);
     for (int i = 0; i < len; i++) {
         if (i % 8 == 0) printf("\n%04x ", i);
         printf(" %02x", (unsigned char)pkt[i]);
@@ -93,10 +93,10 @@ static void router_handle_packet(const struct config *cfg, int me, int sock, cha
     }
 
     // print bytes for debugging
-    for (int i = 0; i < n; i++) {
-        if (i % 8 == 0) printf("\n%04x ", i);
-        printf(" %02x", (unsigned char)buf[i]);
-    }
+    // for (int i = 0; i < n; i++) {
+    //     if (i % 8 == 0) printf("\n%04x ", i);
+    //     printf(" %02x", (unsigned char)buf[i]);
+    // }
     printf("\n");
     printf("received %d bytes\n", n);
     printf("router_handle_packet: TODO (got %d bytes)\n", n);
@@ -117,13 +117,21 @@ static void router_handle_packet(const struct config *cfg, int me, int sock, cha
     build_packet(buf, packet.src, packet.dst, packet.ident, packet.ttl - 1, packet.source_port, packet.dest_port, packet.payload, packet.payload_len);
 
     // TODO: look up where to send next based on desination
-    const char *next_hop_ip = "127.0.0.105"; // use a second host for now
+    const char *next_hop_ip = "000.000.000.000";
+
+    // 1. If it is a host we know, send it there
+    // for (int i = 0; i < n_hosts; i++){
+    //     if(cfg->hosts[find_host_by_real_ip()] known_hosts[i])
+    // }
+
+    // 2. If we do not know the host, look for the best router that does
     // dest-overlay -> prefix -> router # -> router ip
     int best_rule = -1;
     int best_router = -1;
     for (int i = 0; i < n_entries; i++){
         // check if prefix matches
         // (ip & mask) == (prefix & mask)
+        printf("Checking addr %s with prefix %s\n", packet.dst, routing_table[i].prefix_text);
         uint32_t mask = routing_table[i].prefix_len == 0 ? 0u : UINT32_MAX << (32 - routing_table[i].prefix_len);
         if ((ntohl(inet_addr(packet.dst)) & mask) == (routing_table[i].prefix_net & mask)){
             // check if prefix is better
@@ -131,11 +139,36 @@ static void router_handle_packet(const struct config *cfg, int me, int sock, cha
                 // set new best rule, and set new IP
                 best_rule = routing_table[i].prefix_len;
                 best_router = routing_table[i].router_id;
+                printf("new best router: %d\n", best_router);
             }
         }
     }
-    // ^ untested
-    // TODO: get ip from router #
+
+    // get ip from router #
+    if(best_rule >= 0 && best_router >= 0){
+        printf("me is router: %d\n", cfg->routers[me].id);
+        if(best_router == cfg->routers[me].id){
+            printf("looking for host...\n");
+            // find real ip of the host
+            for(int i=0; i < cfg->n_hosts; i++){
+                if(strcmp(cfg->hosts[i].overlay_ip, packet.dst) == 0){
+                    next_hop_ip = cfg->hosts[i].real_ip;
+                    printf("matched the ip to the host: %s\n", next_hop_ip);
+                }
+            }
+        }else{
+            // find real ip of next router
+            for(int i=0; i < cfg->n_routers; i++){
+                if(cfg->routers[i].id == best_router){
+                    next_hop_ip = cfg->routers[i].real_ip;
+                    printf("matched the ip to the best: %s\n", next_hop_ip);
+                }
+            }
+        }
+    }else{
+        printf("No next hop found\n");
+        return;
+    }
 
     // send to next hop
     int bytes_sent = cs3516_send(sock, buf, n, inet_addr(next_hop_ip));
@@ -161,6 +194,7 @@ int main(int argc, char **argv) {
 
     struct config cfg;
     if (parse_config(argv[1], &cfg) != 0) return 1;
+    print_config(&cfg);
 
     int r = find_router_by_real_ip(&cfg, argv[2]);
     int h = find_host_by_real_ip(&cfg, argv[2]);
@@ -215,12 +249,27 @@ int main(int argc, char **argv) {
                     //     is_router ? cfg.routers[r].id : cfg.hosts[h].id, argv[2]);
                 }
             }
+            // if the prefix is for us
+            // if(cfg.routers[r].id == cfg.hlinks[i].router_id){
+            //     // add any known hosts on that prefix
+            //     for(int h=0; h < cfg.n_hosts; h++){
+            //         known_hosts[n_hosts] = cfg.hlinks[i].;
+            //         n_hosts++;
+            //         // routing_table[n_entries] = {                                                /* type 4 */
+            //         //     -1, 0, // not a router, and no delay
+            //         //     d;     /* prefix, host byte order (e.g. 1.2.3.0 = 0x01020300) */
+            //         //     32,          /* the number after the slash */
+            //         //     "0.0.0.0/24",    /* "1.2.3.0/24", for printing */
+            //         //     int host_id, 0
+            //         // };
+            //     }
+            // }
         }
-        // printf("\nparsed rules...\n");
-        // for (int i = 0; i < n_entries; i++) {
-        //     printf("prefix %s via router %d -> host %d\n", routing_table[i].prefix_text, routing_table[i].router_id,
-        //        routing_table[i].host_id);
-        // }
+        printf("\nparsed rules...\n");
+        for (int i = 0; i < n_entries; i++) {
+            printf("prefix %s via router %d -> host %d\n", routing_table[i].prefix_text, routing_table[i].router_id,
+               routing_table[i].host_id);
+        }
     }
 
     int sock = create_cs3516_socket_on(argv[2]);
@@ -236,7 +285,7 @@ int main(int argc, char **argv) {
         if (ready > 0 && (p.revents & POLLIN)) {
             int n = cs3516_recv(sock, buf, sizeof buf);
             if (n < 0) { perror("recv"); continue; }
-            if (is_router) router_handle_packet(&cfg, me, sock, buf, n, routing_table);
+            if (is_router) router_handle_packet(&cfg, me, sock, buf, n, routing_table, n_entries);
             else           host_handle_packet(&cfg, me, buf, n);
         }
     }

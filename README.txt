@@ -1,4 +1,4 @@
-to build: run make all then on three terminals run 
+to build: go into ./overlay, then make all, then on four terminals run 
 ./main config.txt 127.0.0.104 (run last)
 ./main config.txt 127.0.0.101
 ./overlay/main ./overlay/config.txt 127.0.0.105 
