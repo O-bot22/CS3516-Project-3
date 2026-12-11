@@ -132,9 +132,9 @@ int parse_packet(const char *buffer, size_t received_len, struct parsed *out) {
     printf("UDP %u -> %u, payload %zu bytes: ",
            (unsigned int)ntohs(udp.source), (unsigned int)ntohs(udp.dest),
            payload_len);
-    if (payload_len > 0) {
-        fwrite(bytes + payload_offset, 1, payload_len, stdout);
-    }
+    // if (payload_len > 0) {
+    //     fwrite(bytes + payload_offset, 1, payload_len, stdout);
+    // }
     putchar('\n');
     *out = result;
     return 0;

@@ -32,8 +32,9 @@
 #define POLL_MS  1000          /* wake up every second so we never block forever */
 #define MAXPAYLOAD 1000        /*only have a payload of up to 1000 bytes*/
 
-int files_recv = 0;//how many files a host has recived
+int files_recv = 0;//how many files a host has recieved
 size_t bytes_left = 0;
+int last_packet_id = -1;
 
 static volatile sig_atomic_t stop = 0;
 static void on_sigint(int s) { (void)s; stop = 1; }
@@ -134,7 +135,7 @@ static void host_send_file(const struct config *cfg, int me, int sock, char rout
  * Keep the counts you need for received_stats.txt. */
 static void host_handle_packet(const struct config *cfg, int me, char *buf, int n) {
     struct parsed packet;
-    FILE* stats = fopen("recived_stats.txt","ab");
+    FILE* stats = fopen("recieved_stats.txt","ab");
     if (parse_packet(buf, n, &packet) != 0){
         printf("parsing failed\n");
         return; // parsing failed
@@ -145,15 +146,21 @@ static void host_handle_packet(const struct config *cfg, int me, char *buf, int 
         files_recv++;
         bytes_left = (size_t)strtoull(packet.payload, NULL, 10);
         printf("bytes left: %d\n", bytes_left);
+        last_packet_id = 0;
     }
     else{
         printf("host_handle_packet: TODO (got %d bytes)\n", packet.payload_len);
-        FILE* in_file = fopen("recived","ab");
+        FILE* in_file = fopen("recieved","ab");
         char buffer[BUF_SIZE];
         fseek(in_file, 0, SEEK_END);
         fwrite(packet.payload,1, packet.payload_len,in_file);
         fclose(in_file);
         bytes_left -= packet.payload_len;
+
+        if(last_packet_id + 1 != packet.ident){
+            writeLog(time(NULL),packet.src,packet.dst,last_packet_id + 1,"missing!","0");
+        }
+        last_packet_id = packet.ident;
     }
 }
 
@@ -192,13 +199,9 @@ static void router_handle_packet(const struct config *cfg, int me, int sock, cha
     // create a new packet so that all functions are clean
     build_packet(buf, packet.src, packet.dst, packet.ident, packet.ttl - 1, packet.source_port, packet.dest_port, packet.payload, packet.payload_len);
 
-    // TODO: look up where to send next based on desination
+    // look up where to send next based on desination
     const char *next_hop_ip = "000.000.000.000";
 
-    // 1. If it is a host we know, send it there
-    // for (int i = 0; i < n_hosts; i++){
-    //     if(cfg->hosts[find_host_by_real_ip()] known_hosts[i])
-    // }
 
     // 2. If we do not know the host, look for the best router that does
     // dest-overlay -> prefix -> router # -> router ip
@@ -206,7 +209,6 @@ static void router_handle_packet(const struct config *cfg, int me, int sock, cha
     int best_router = -1;
     for (int i = 0; i < n_entries; i++){
         // check if prefix matches
-        // (ip & mask) == (prefix & mask)
         printf("Checking addr %s with prefix %s\n", packet.dst, routing_table[i].prefix_text);
         uint32_t mask = routing_table[i].prefix_len == 0 ? 0u : UINT32_MAX << (32 - routing_table[i].prefix_len);
         if ((ntohl(inet_addr(packet.dst)) & mask) == (routing_table[i].prefix_net & mask)){
@@ -308,9 +310,7 @@ int main(int argc, char **argv) {
         // if any of the router rules involve the links we just added, add it to the table
         for (int i=0; i < cfg.n_hlinks; i++){
             // for every route, add only the ones connected to routers we know
-            // printf("another rule\n");
             for (int l=0; l < links; l++){
-                // printf("another dolla\n");
                 // add hosts that all the routers we are connected to know, or hosts attached to us
                 if(routers[l] == cfg.hlinks[i].router_id || cfg.routers[r].id == cfg.hlinks[i].router_id){
                     // printf("hit\n");
@@ -319,29 +319,8 @@ int main(int argc, char **argv) {
                     n_entries++;
                     // stop checking other routes since we know we added this rule already
                     break;
-                }else{
-                    // printf("Router not matched: %d\n", cfg.hlinks[i].router_id);
-                    // printf("me: %d\n", cfg.routers[r].id);
-
-                    // printf("I am %s %d (%s)\n", is_router ? "router" : "host",
-                    //     is_router ? cfg.routers[r].id : cfg.hosts[h].id, argv[2]);
                 }
             }
-            // if the prefix is for us
-            // if(cfg.routers[r].id == cfg.hlinks[i].router_id){
-            //     // add any known hosts on that prefix
-            //     for(int h=0; h < cfg.n_hosts; h++){
-            //         known_hosts[n_hosts] = cfg.hlinks[i].;
-            //         n_hosts++;
-            //         // routing_table[n_entries] = {                                                /* type 4 */
-            //         //     -1, 0, // not a router, and no delay
-            //         //     d;     /* prefix, host byte order (e.g. 1.2.3.0 = 0x01020300) */
-            //         //     32,          /* the number after the slash */
-            //         //     "0.0.0.0/24",    /* "1.2.3.0/24", for printing */
-            //         //     int host_id, 0
-            //         // };
-            //     }
-            // }
         }
         printf("\nparsed rules...\n");
         for (int i = 0; i < n_entries; i++) {
