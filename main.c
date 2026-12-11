@@ -89,9 +89,9 @@ static void host_send_file(const struct config *cfg, int me, int sock, char rout
     for (int i = 0; i<packets; i++){
         fread(buf, 1, MAXPAYLOAD, in);
         len = build_packet(pkts[i], cfg->hosts[me].overlay_ip, ip, 3, 10, sport, dport, buf, 5);
-        for (int i = 0; i < len; i++) {
-            if (i % 8 == 0) printf("\n%04x ", i);
-            printf(" %02x", (unsigned char)pkts[i]);
+        for (int j = 0; j < len; j++) {
+            if (j % 8 == 0) printf("\n%04x ", j);
+            printf(" %02x", (unsigned char)pkts[j]);
         }
 
     }
@@ -105,7 +105,7 @@ static void host_send_file(const struct config *cfg, int me, int sock, char rout
     // char msg[] = "HELLO";
     // send message to our router
     int n = 0;
-    cs3516_send(sock, bytes, len, inet_addr(cfg->));
+    cs3516_send(sock, bytes, len, inet_addr(router_ip));
     for (int i = 0; i<packets; i++){
         n = cs3516_send(sock, pkts[i], len, inet_addr(router_ip));
     }
@@ -129,7 +129,7 @@ static void host_handle_packet(const struct config *cfg, int me, char *buf, int 
         char file_name[50];
         snprintf(file_name, sizeof(file_name), "%d.txt", files_recv);
         printf("host_handle_packet: TODO (got %d bytes)\n", n);
-        FILE in_file = fopen(file_name,"ab");
+        FILE* in_file = fopen(file_name,"ab");
         char buffer[BUF_SIZE];
         fseek(in_file, 0, SEEK_END);
         fwrite(buf,1,n,in_file);
