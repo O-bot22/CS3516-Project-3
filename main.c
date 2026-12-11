@@ -32,6 +32,8 @@
 #define POLL_MS  1000          /* wake up every second so we never block forever */
 #define MAXPAYLOAD 1000        /*only have a payload of up to 1000 bytes*/
 
+int files_recv = 0;//how many files a host has recived
+
 static volatile sig_atomic_t stop = 0;
 static void on_sigint(int s) { (void)s; stop = 1; }
 
@@ -101,9 +103,9 @@ static void host_send_file(const struct config *cfg, int me, int sock) {
     // char msg[] = "HELLO";
     // send message to our router
     int n = 0;
-    cs3516_send(sock, bytes, len, inet_addr("127.0.0.101"));
+    cs3516_send(sock, bytes, len, inet_addr(cfg->));
     for (int i = 0; i<packets; i++){
-        n = cs3516_send(sock, pkts[i], len, inet_addr("127.0.0.101")); 
+        n = cs3516_send(sock, pkts[i], len, inet_addr(cfg->hosts[me].overlay_ip)); 
     }
 
     if (n < 0) {
@@ -120,10 +122,8 @@ static void host_handle_packet(const struct config *cfg, int me, char *buf, int 
     (void)cfg; 
     (void)me; 
     (void)buf;
+    int file_size
     printf("host_handle_packet: TODO (got %d bytes)\n", n);
-    FILE* recv = fopen("recived.txt","ab");
-    fwrite(buf, 1, n, recv);
-    fclose(recv);
 }
 
 /* ---------- TODO 3 : router forwards a packet ----------
@@ -324,7 +324,6 @@ int main(int argc, char **argv) {
 
     int sock = create_cs3516_socket_on(argv[2]);
     signal(SIGINT, on_sigint);
-
     if (!is_router && access("send_config.txt", F_OK) == 0)
         host_send_file(&cfg, me, sock);
 
