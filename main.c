@@ -139,7 +139,7 @@ static void host_handle_packet(const struct config *cfg, int me, char *buf, int 
     else{
         char file_name[50];
         printf("host_handle_packet: TODO (got %d bytes)\n", packet.payload_len);
-        FILE* in_file = fopen("recived.txt","ab");
+        FILE* in_file = fopen("recived","ab");
         char buffer[BUF_SIZE];
         fseek(in_file, 0, SEEK_END);
         fwrite(packet.payload,1, packet.payload_len,in_file);
