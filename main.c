@@ -105,7 +105,7 @@ static void host_send_file(const struct config *cfg, int me, int sock, char rout
     // char msg[] = "HELLO";
     // send message to our router
     int n = 0;
-    unsigned char size[1028]
+    unsigned char size[1028];
     char str[21];
     snprintf(str, sizeof(str), "%zu", bytes);
     build_packet(size, cfg->hosts[me].overlay_ip, ip, 3, 10, sport, dport, str, 5);
