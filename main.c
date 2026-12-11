@@ -84,9 +84,10 @@ static void host_send_file(const struct config *cfg, int me, int sock, char rout
     // use lab2 to build the header
     unsigned char pkts[packets][1028];
     // use the overlay addressess
+    int len;
     for (int i = 0; i<packets; i++){
         fread(buf, 1, MAXPAYLOAD, in);
-        int len = build_packet(pkts[i], cfg->hosts[me].overlay_ip, ip, 3, 10, sport, dport, buf, 5);
+        len = build_packet(pkts[i], cfg->hosts[me].overlay_ip, ip, 3, 10, sport, dport, buf, 5);
         for (int i = 0; i < len; i++) {
             if (i % 8 == 0) printf("\n%04x ", i);
             printf(" %02x", (unsigned char)pkts[i]);
