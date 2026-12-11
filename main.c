@@ -119,11 +119,19 @@ static void host_send_file(const struct config *cfg, int me, int sock, char rout
  * Called for every packet that arrives at a host. Append the data to "received".
  * Keep the counts you need for received_stats.txt. */
 static void host_handle_packet(const struct config *cfg, int me, char *buf, int n) {
-    (void)cfg; 
-    (void)me; 
-    (void)buf;
-    int file_size
+    size_t file_size = (size_t)strtoull(buf, NULL, 10);
+    size_t bytes_read = 0;
+    char file_name[50];
+    snprintf(file_name, sizeof(file_name), "%d.txt", files_recv);
     printf("host_handle_packet: TODO (got %d bytes)\n", n);
+    FILE in_file = fopen(file_name,"ab");
+    char buffer[BUF_SIZE];
+    while(bytes_read<file_size){
+        int n = cs3516_recv(sock, buffer, sizeof buffer);
+        fwrite(buffer,1,n,in_file);
+    }
+    fclose(in_file);
+    files_recv++;
 }
 
 /* ---------- TODO 3 : router forwards a packet ----------
