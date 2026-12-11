@@ -126,10 +126,12 @@ static void host_send_file(const struct config *cfg, int me, int sock, char rout
  * Keep the counts you need for received_stats.txt. */
 static void host_handle_packet(const struct config *cfg, int me, char *buf, int n) {
     struct parsed packet;
+    FILE* stats = fopen("recived_stats.txt","ab");
     if (parse_packet(buf, n, &packet) != 0){
         printf("parsing failed\n");
         return; // parsing failed
     }
+    fprintf(stats,"overlay ip: %s source port: %" PRIu16 "destination port: %" PRIu16 "\n",packet.dst,packet.dest_port,packet.source_port);
 
     if(bytes_left == 0){
         files_recv++;
