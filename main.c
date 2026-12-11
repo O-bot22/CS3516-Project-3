@@ -88,7 +88,7 @@ static void host_send_file(const struct config *cfg, int me, int sock, char rout
     int len;
     for (int i = 0; i<packets; i++){
         fread(buf, 1, MAXPAYLOAD, in);
-        len = build_packet(pkts[i], cfg->hosts[me].overlay_ip, ip, 3, 10, sport, dport, buf, 5);
+        len = build_packet(pkts[i], cfg->hosts[me].overlay_ip, ip, 3, 10, sport, dport, buf, sizeof(buf));
         for (int j = 0; j < len; j++) {
             if (j % 8 == 0) printf("\n%04x ", j);
             printf(" %02x", (unsigned char)pkts[j]);
@@ -105,7 +105,7 @@ static void host_send_file(const struct config *cfg, int me, int sock, char rout
     // char msg[] = "HELLO";
     // send message to our router
     int n = 0;
-    unsigned char size[1028]
+    unsigned char size[1028];
     char str[21];
     snprintf(str, sizeof(str), "%zu", bytes);
     build_packet(size, cfg->hosts[me].overlay_ip, ip, 3, 10, sport, dport, str, 5);
