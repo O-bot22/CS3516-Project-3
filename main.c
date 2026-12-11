@@ -76,9 +76,9 @@ static void host_send_file(const struct config *cfg, int me, int sock, char rout
     uint16_t dport;
     fscanf(config_file, "%" SCNu16, &dport);
     printf("enter file to send\n");
-    char file[256] = "send_body.txt";
+    char file[256]; // = "send_body.txt";
     char buf[1000];
-    // scanf("%s",file);
+    scanf("%s",file);
     size_t bytes = find_bytes(file);
     int packets = (bytes/1000)+1;
     FILE *in = fopen(file, "rb");
@@ -112,6 +112,7 @@ static void host_send_file(const struct config *cfg, int me, int sock, char rout
     cs3516_send(sock, size, len, inet_addr(router_ip));
     for (int i = 0; i<packets; i++){
         n = cs3516_send(sock, pkts[i], len, inet_addr(router_ip));
+        sleep(0.01);
     }
 
     if (n < 0) {
@@ -153,12 +154,7 @@ static void host_handle_packet(const struct config *cfg, int me, char *buf, int 
  *   subtract 1 from the TTL; if it is 0, log TTL_EXPIRED and stop;
  *   look up the destination; if there is no match, log NO_ROUTE_TO_HOST and stop;
  *   otherwise log SENT_OKAY with the next hop and send it. */
-static void router_handle_packet(const struct config *cfg, int me, int sock, char *buf, int n, struct hlink routing_table[256], int n_entries) {
-    (void)cfg; 
-    (void)me; 
-    (void)sock; 
-    (void)buf;
-    
+static void router_handle_packet(const struct config *cfg, int me, int sock, char *buf, int n, struct hlink routing_table[256], int n_entries) {    
     if (n < 0) {
         perror("cs3516_recv");
         return 1;
