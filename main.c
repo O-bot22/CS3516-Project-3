@@ -72,9 +72,9 @@ static void host_send_file(const struct config *cfg, int me, int sock, char rout
     char ip[17];
     fscanf(config_file,"%s",ip);
     uint16_t sport;
-    fscanf(fp, "%" SCNu16, &sport);
+    fscanf(config_file, "%" SCNu16, &sport);
     uint16_t dport;
-    fscanf(fp, "%" SCNu16, &dport);
+    fscanf(config_file, "%" SCNu16, &dport);
     printf("enter file to send\n");
     char file[256];
     char buf[1000];
@@ -85,9 +85,10 @@ static void host_send_file(const struct config *cfg, int me, int sock, char rout
     // use lab2 to build the header
     unsigned char pkts[packets][1028];
     // use the overlay addressess
+    int len;
     for (int i = 0; i<packets; i++){
-        fread(buf, 1, MAXPAYLOAD, in)
-        int len = build_packet(pkts[i], cfg->hosts[me].overlay_ip, ip, 3, 10, sport, dport, buf, 5);
+        fread(buf, 1, MAXPAYLOAD, in);
+        len = build_packet(pkts[i], cfg->hosts[me].overlay_ip, ip, 3, 10, sport, dport, buf, 5);
         for (int i = 0; i < len; i++) {
             if (i % 8 == 0) printf("\n%04x ", i);
             printf(" %02x", (unsigned char)pkts[i]);
