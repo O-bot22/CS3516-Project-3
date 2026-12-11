@@ -147,7 +147,6 @@ static void host_handle_packet(const struct config *cfg, int me, char *buf, int 
         printf("bytes left: %d\n", bytes_left);
     }
     else{
-        char file_name[50];
         printf("host_handle_packet: TODO (got %d bytes)\n", packet.payload_len);
         FILE* in_file = fopen("recived","ab");
         char buffer[BUF_SIZE];
