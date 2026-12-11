@@ -76,9 +76,9 @@ static void host_send_file(const struct config *cfg, int me, int sock, char rout
     uint16_t dport;
     fscanf(config_file, "%" SCNu16, &dport);
     printf("enter file to send\n");
-    char file[256];
+    char file[256] = "send_body.txt";
     char buf[1000];
-    scanf("%s",file);
+    // scanf("%s",file);
     size_t bytes = find_bytes(file);
     int packets = (bytes/1000)+1;
     FILE *in = fopen(file, "rb");
@@ -125,18 +125,26 @@ static void host_send_file(const struct config *cfg, int me, int sock, char rout
  * Called for every packet that arrives at a host. Append the data to "received".
  * Keep the counts you need for received_stats.txt. */
 static void host_handle_packet(const struct config *cfg, int me, char *buf, int n) {
+    struct parsed packet;
+    if (parse_packet(buf, n, &packet) != 0){
+        printf("parsing failed\n");
+        return; // parsing failed
+    }
+
     if(bytes_left == 0){
         files_recv++;
-        bytes_left = (size_t)strtoull(buf, NULL, 10);
+        bytes_left = (size_t)strtoull(packet.payload, NULL, 10);
+        printf("bytes left: %d\n", bytes_left);
     }
     else{
         char file_name[50];
+        printf("host_handle_packet: TODO (got %d bytes)\n", packet.payload_len);
         FILE* in_file = fopen("recived.txt","ab");
         char buffer[BUF_SIZE];
         fseek(in_file, 0, SEEK_END);
-        fwrite(buf,1,n,in_file);
+        fwrite(packet.payload,1, packet.payload_len,in_file);
         fclose(in_file);
-        bytes_left -= n;
+        bytes_left -= packet.payload_len;
     }
 }
 
