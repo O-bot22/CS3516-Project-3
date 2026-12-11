@@ -55,11 +55,11 @@ int parse_packet(const char *buffer, size_t received_len, struct parsed *out) {
     struct iphdr ip;
 
     // print the received packet for debugging
-    for (int i = 0; i < received_len; i++) {
-        if (i % 8 == 0) printf("\n%04x ", i);
-        printf(" %02x", (unsigned char)buffer[i]);
-    }
-    printf("\n");
+    // for (int i = 0; i < received_len; i++) {
+    //     if (i % 8 == 0) printf("\n%04x ", i);
+    //     printf(" %02x", (unsigned char)buffer[i]);
+    // }
+    // printf("\n");
 
     if (received_len < sizeof ip) {
         fprintf(stderr, "packet is shorter than an IPv4 header\n");
@@ -82,6 +82,9 @@ int parse_packet(const char *buffer, size_t received_len, struct parsed *out) {
     size_t ip_total_len = ntohs(ip.tot_len);
     if (ip_total_len < ip_header_len + sizeof(struct udphdr) ||
         ip_total_len > received_len) {
+        printf("ip_total_len = %d\n", ip_total_len);
+        printf("ip_header_len = %d\n", ip_header_len);
+        printf("received_len = %d\n", received_len);
         fprintf(stderr, "invalid IPv4 total length\n");
         return -1;
     }

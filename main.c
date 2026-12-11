@@ -77,18 +77,22 @@ static void host_send_file(const struct config *cfg, int me, int sock, char rout
     fscanf(config_file, "%" SCNu16, &dport);
     printf("enter file to send\n");
     char file[256]; // = "send_body.txt";
-    char buf[1000];
+    char buf[1028];
     scanf("%s",file);
     size_t bytes = find_bytes(file);
-    int packets = (bytes/1000)+1;
+    int packets = (int)(bytes / MAXPAYLOAD + (bytes % MAXPAYLOAD != 0));
     FILE *in = fopen(file, "rb");
     // use lab2 to build the header
     unsigned char pkts[packets][1028];
+    int packet_lengths[packets];
     // use the overlay addressess
     int len;
     for (int i = 0; i<packets; i++){
         int n = fread(buf, 1, MAXPAYLOAD, in);
-        len = build_packet(pkts[i], cfg->hosts[me].overlay_ip, ip, 3, 10, sport, dport, buf, n);
+        printf("N bytes read: %d", n);
+        // skip the first ident since it is for the file size
+        len = build_packet(pkts[i], cfg->hosts[me].overlay_ip, ip, i + 1, 10, sport, dport, buf, n);
+        packet_lengths[i] = n;
         for (int j = 0; j < len; j++) {
             if (j % 8 == 0) printf("\n%04x ", j);
             printf(" %02x", (unsigned char)pkts[j]);
@@ -108,10 +112,13 @@ static void host_send_file(const struct config *cfg, int me, int sock, char rout
     unsigned char size[1028];
     char str[21];
     snprintf(str, sizeof(str), "%zu", bytes);
-    build_packet(size, cfg->hosts[me].overlay_ip, ip, 3, 10, sport, dport, str, 5);
-    cs3516_send(sock, size, len, inet_addr(router_ip));
+    printf("number of bytes we will need to send: %d\n", bytes);
+    printf("Size in string form: %s\n", str);
+    printf("size of the size string: %d\n", sizeof(str));
+    build_packet(size, cfg->hosts[me].overlay_ip, ip, 0, 10, sport, dport, str, (int)strlen(str));
+    cs3516_send(sock, (char *)size, len, inet_addr(router_ip));
     for (int i = 0; i<packets; i++){
-        n = cs3516_send(sock, pkts[i], len, inet_addr(router_ip));
+        n = cs3516_send(sock, pkts[i], packet_lengths[i] + 28, inet_addr(router_ip));
         sleep(0.01);
     }
 
@@ -132,7 +139,7 @@ static void host_handle_packet(const struct config *cfg, int me, char *buf, int 
         printf("parsing failed\n");
         return; // parsing failed
     }
-    fprintf(stats,"overlay ip: %s source port: %" PRIu16 "destination port: %" PRIu16 "\n",packet.dst,packet.dest_port,packet.source_port);
+    fprintf(stats,"overlay ip: %s source port: %" PRIu16 " destination port: %" PRIu16 "\n",packet.dst,packet.dest_port,packet.source_port);
 
     if(bytes_left == 0){
         files_recv++;
