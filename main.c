@@ -71,9 +71,9 @@ static void host_send_file(const struct config *cfg, int me, int sock, char rout
     char ip[17];
     fscanf(config_file,"%s",ip);
     uint16_t sport;
-    fscanf(fp, "%" SCNu16, &sport);
+    fscanf(config_file, "%" SCNu16, &sport);
     uint16_t dport;
-    fscanf(fp, "%" SCNu16, &dport);
+    fscanf(config_file, "%" SCNu16, &dport);
     printf("enter file to send\n");
     char file[256];
     char buf[1000];
@@ -125,7 +125,7 @@ static void host_handle_packet(const struct config *cfg, int me, char *buf, int 
     char file_name[50];
     snprintf(file_name, sizeof(file_name), "%d.txt", files_recv);
     printf("host_handle_packet: TODO (got %d bytes)\n", n);
-    FILE in_file = fopen(file_name,"ab");
+    FILE* in_file = fopen(file_name,"ab");
     char buffer[BUF_SIZE];
     while(bytes_read<file_size){
         int n = cs3516_recv(sock, buffer, sizeof buffer);
