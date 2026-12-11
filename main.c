@@ -131,9 +131,7 @@ static void host_handle_packet(const struct config *cfg, int me, char *buf, int 
     }
     else{
         char file_name[50];
-        snprintf(file_name, sizeof(file_name), "%d.txt", files_recv);
-        printf("host_handle_packet: TODO (got %d bytes)\n", n);
-        FILE* in_file = fopen(file_name,"ab");
+        FILE* in_file = fopen("recived.txt","ab");
         char buffer[BUF_SIZE];
         fseek(in_file, 0, SEEK_END);
         fwrite(buf,1,n,in_file);
