@@ -71,7 +71,7 @@ int find_packets(char* file){
 /* ---------- TODO 1 : host sends a file ----------
  * Called once, before the loop, on a host that has send_config.txt.
  * Read send_config.txt, send the file size, then the file in 1,000-byte chunks. */
-static void host_send_file(const struct config *cfg, int me, int sock) {
+static void host_send_file(const struct config *cfg, int me, int sock, char router_ip[16]) {
     printf("enter file to send\n");
     char file[256];
     char buf[1000];
@@ -100,7 +100,7 @@ static void host_send_file(const struct config *cfg, int me, int sock) {
     // char msg[] = "HELLO";
     // send message to our router
     for (int i = 0; i<packets; i++){
-        int n = cs3516_send(sock, pkts[i], len, inet_addr("127.0.0.101")); 
+        int n = cs3516_send(sock, pkts[i], len, inet_addr(router_ip)); 
     }
 
     if (n < 0) {
@@ -258,6 +258,8 @@ int main(int argc, char **argv) {
     struct hlink routing_table[256] = {};
     int n_entries = 0;
 
+    char router_ip[16] = {};
+
     if(is_router){
         // print_config(&cfg);
         // record links we have to other routers
@@ -317,13 +319,23 @@ int main(int argc, char **argv) {
             printf("prefix %s via router %d -> host %d\n", routing_table[i].prefix_text, routing_table[i].router_id,
                routing_table[i].host_id);
         }
+    } else {
+        // find which router to forward packets to
+        for (int i = 0; i < cfg.n_hlinks; i++){
+            // if the link to a router names us
+            if(cfg.hlinks[i].host_id == cfg.hosts[h].id){
+                // store the router the link describes as who we should send packets to
+                snprintf(router_ip, sizeof router_ip, "%s",
+                     cfg.routers[find_router_by_id(&cfg, cfg.hlinks[i].router_id)].real_ip);
+            }
+        }
     }
 
     int sock = create_cs3516_socket_on(argv[2]);
     signal(SIGINT, on_sigint);
 
     if (!is_router && access("send_config.txt", F_OK) == 0)
-        host_send_file(&cfg, me, sock);
+        host_send_file(&cfg, me, sock, router_ip);
 
     char buf[BUF_SIZE];
     struct pollfd p = { .fd = sock, .events = POLLIN, .revents = 0 };
